@@ -154,6 +154,27 @@ extension Parser {
     )
   }
 
+  /// Whether the `#if` at the current token contains only attributes, and
+  /// those are the attributes of the declaration that follows its `#endif`.
+  ///
+  /// A `#if` of attributes that no declaration follows is a directive of code
+  /// block items. This matches `Parser::isStartOfSwiftDecl` in the C++ parser,
+  /// which then skips the body of a clause with an unsatisfied `compiler` or
+  /// `swift` condition.
+  private mutating func atIfConfigOfDeclarationAttributes(allowInitDecl: Bool) -> Bool {
+    var lookahead = self.lookahead()
+    guard lookahead.consumeIfConfigOfAttributes() else {
+      return false
+    }
+    if lookahead.at(.endOfFile) {
+      return true
+    }
+    if lookahead.at(.rightBrace) || lookahead.at(.poundEndif) {
+      return false
+    }
+    return self.atStartOfDeclaration(allowInitDecl: allowInitDecl)
+  }
+
   /// Parse an individual item - either in a code block or at the top level.
   ///
   /// Returns `nil` if the parser did not consume any tokens while trying to
@@ -178,7 +199,7 @@ extension Parser {
 
     let item: RawCodeBlockItemSyntax.Item
     let attachSemi: Bool
-    if self.at(.poundIf) && !self.withLookahead({ $0.consumeIfConfigOfAttributes() }) {
+    if self.at(.poundIf) && !self.atIfConfigOfDeclarationAttributes(allowInitDecl: allowInitDecl) {
       // If config of attributes is parsed as part of declaration parsing as it
       // doesn't constitute its own code block item.
       let directive = self.parsePoundIfDirective { parser in
