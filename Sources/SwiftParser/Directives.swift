@@ -314,8 +314,8 @@ extension Parser {
       unexpectedBeforeRightBrace = nil
       rightBrace = self.missingToken(.rightBrace)
     } else {
-      // Skip to the matching brace like the C++ parser does. The recovery of `expect` doesn't skip over keywords or
-      // a nested `#if`, which would leave the rest of the branch behind.
+      // Skip to the matching brace like the C++ parser does. The recovery of `expect` doesn't skip over a nested `#if`,
+      // which would leave the rest of the branch behind.
       let tokensToSkip = self.withLookahead { lookahead in
         lookahead.skipUntil(.rightBrace, .rightBrace)
         return lookahead.tokensConsumed
