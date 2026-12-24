@@ -405,10 +405,9 @@ class ActiveSyntaxRewriter: SyntaxRewriter {
 
     var expression = visit(activeClause.expression).trimmed
     switch expression.kind {
-    case .ifExpr, .switchExpr, .doExpr:
-      // These are not allowed in parentheses. They can't be operands, so they don't need any.
-      break
-    case .tupleExpr:
+    case .ifExpr, .switchExpr, .doExpr, .tupleExpr:
+      // `if`, `switch` and `do` are not allowed in parentheses. They can't be operands, so they don't need any.
+      // A tuple is a single operand already.
       break
     default:
       // A branch is a single operand of the expression around the `#if`.

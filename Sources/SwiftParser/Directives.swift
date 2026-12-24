@@ -316,13 +316,15 @@ extension Parser {
     } else {
       // Skip to the matching brace like the C++ parser does. The recovery of `expect` doesn't skip over a nested `#if`,
       // which would leave the rest of the branch behind.
-      let tokensToSkip = self.withLookahead { lookahead in
-        lookahead.skipUntil(.rightBrace, .rightBrace)
-        return lookahead.tokensConsumed
-      }
       var skippedTokens: [RawTokenSyntax] = []
-      for _ in 0..<tokensToSkip {
-        skippedTokens.append(self.consumeAnyToken())
+      if !self.at(.rightBrace) {
+        let tokensToSkip = self.withLookahead { lookahead in
+          lookahead.skipUntil(.rightBrace, .rightBrace)
+          return lookahead.tokensConsumed
+        }
+        for _ in 0..<tokensToSkip {
+          skippedTokens.append(self.consumeAnyToken())
+        }
       }
       let (unexpected, brace) = self.expect(.rightBrace)
       unexpectedBeforeRightBrace = RawUnexpectedNodesSyntax(combining: skippedTokens, unexpected, arena: self.arena)
