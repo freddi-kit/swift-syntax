@@ -36,29 +36,38 @@ extension IfConfigDeclSyntax {
   public func activeClause(
     in configuration: some BuildConfiguration
   ) -> (clause: IfConfigClauseSyntax?, diagnostics: [Diagnostic]) {
-    var diagnostics: [Diagnostic] = []
-    for clause in clauses {
-      // If there is no condition, we have reached an unconditional clause. Return it.
-      guard let condition = clause.condition else {
-        return (clause, diagnostics: diagnostics)
-      }
+    return firstActiveClause(of: clauses, condition: \.condition, in: configuration)
+  }
+}
 
-      // Apply operator folding for !/&&/||.
-      let (foldedCondition, foldingDiagnostics) = IfConfigClauseSyntax.foldOperators(condition)
-      diagnostics.append(contentsOf: foldingDiagnostics)
-
-      // If this condition evaluates true, return this clause.
-      let (isActive, _, localDiagnostics) = evaluateIfConfig(
-        condition: foldedCondition,
-        configuration: configuration
-      )
-      diagnostics.append(contentsOf: localDiagnostics)
-
-      if isActive {
-        return (clause, diagnostics: diagnostics)
-      }
+/// Return the first clause that has no condition or whose condition is true.
+private func firstActiveClause<Clauses: Sequence>(
+  of clauses: Clauses,
+  condition: (Clauses.Element) -> ExprSyntax?,
+  in configuration: some BuildConfiguration
+) -> (clause: Clauses.Element?, diagnostics: [Diagnostic]) {
+  var diagnostics: [Diagnostic] = []
+  for clause in clauses {
+    // If there is no condition, we have reached an unconditional clause. Return it.
+    guard let condition = condition(clause) else {
+      return (clause, diagnostics: diagnostics)
     }
 
-    return (nil, diagnostics: diagnostics)
+    // Apply operator folding for !/&&/||.
+    let (foldedCondition, foldingDiagnostics) = IfConfigClauseSyntax.foldOperators(condition)
+    diagnostics.append(contentsOf: foldingDiagnostics)
+
+    // If this condition evaluates true, return this clause.
+    let (isActive, _, localDiagnostics) = evaluateIfConfig(
+      condition: foldedCondition,
+      configuration: configuration
+    )
+    diagnostics.append(contentsOf: localDiagnostics)
+
+    if isActive {
+      return (clause, diagnostics: diagnostics)
+    }
   }
+
+  return (nil, diagnostics: diagnostics)
 }

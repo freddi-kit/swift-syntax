@@ -207,6 +207,102 @@ private class ConfiguredRegionVisitor<Configuration: BuildConfiguration>: Syntax
     super.init(viewMode: .sourceAccurate)
   }
 
+  /// Determines the state of each clause of a single `#if`.
+  private struct ClauseEvaluator {
+    var foundActive = false
+    var syntaxErrorsAllowed = false
+  }
+
+  /// Determine the state of the next clause of an `#if`, given its condition (`nil` for an `else`).
+  private func evaluateClause(
+    condition: ExprSyntax?,
+    evaluator: inout ClauseEvaluator
+  ) -> IfConfigRegionState {
+    let isActive: Bool
+    if let condition {
+      if !evaluator.foundActive {
+        // Fold operators so we can evaluate this #if condition.
+        let (foldedCondition, foldDiagnostics) = IfConfigClauseSyntax.foldOperators(condition)
+        diagnostics.append(contentsOf: foldDiagnostics)
+
+        // In an active region, evaluate the condition to determine whether
+        // this clause is active. Otherwise, this clause is inactive.
+        if inActiveRegion {
+          let (thisIsActive, _, evalDiagnostics) = evaluateIfConfig(
+            condition: foldedCondition,
+            configuration: configuration
+          )
+          diagnostics.append(contentsOf: evalDiagnostics)
+
+          // Determine if there was an error that prevented us from
+          // evaluating the condition. If so, we'll allow syntax errors
+          // from here on out.
+          let hadError =
+            foldDiagnostics.contains { diag in
+              diag.diagMessage.severity == .error
+            }
+            || evalDiagnostics.contains { diag in
+              diag.diagMessage.severity == .error
+            }
+
+          if hadError {
+            isActive = false
+            evaluator.syntaxErrorsAllowed = true
+          } else {
+            isActive = thisIsActive
+
+            // Determine whether syntax errors are allowed.
+            evaluator.syntaxErrorsAllowed = foldedCondition.allowsSyntaxErrorsFolded
+          }
+        } else {
+          isActive = false
+
+          // Determine whether syntax errors are allowed, even though we
+          // skipped evaluation of the actual condition.
+          evaluator.syntaxErrorsAllowed = foldedCondition.allowsSyntaxErrorsFolded
+        }
+      } else {
+        // We already found an active condition, so this is inactive.
+        isActive = false
+      }
+    } else {
+      // This is an #else. It's active if we haven't found an active clause
+      // yet and are in an active region.
+      isActive = !evaluator.foundActive && inActiveRegion
+    }
+
+    // Note when we found an active clause.
+    if isActive {
+      evaluator.foundActive = true
+    }
+
+    // Determine the current state.
+    switch (isActive, evaluator.syntaxErrorsAllowed) {
+    case (true, _): return .active
+    case (false, false): return .inactive
+    case (false, true): return .unparsed
+    }
+  }
+
+  /// Whether a clause with the given state changes the state of its surroundings, so that it has to be recorded.
+  private func isStateChange(
+    _ state: IfConfigRegionState,
+    from outerState: IfConfigRegionState,
+    inAnyIfConfig: Bool
+  ) -> Bool {
+    return !inAnyIfConfig || state != .inactive || state != outerState
+  }
+
+  /// Walk the contents of a clause with the given state.
+  private func walkClauseBody(_ body: some SyntaxProtocol, state: IfConfigRegionState) {
+    let priorInActiveRegion = inActiveRegion
+    inActiveRegion = state == .active
+    defer {
+      inActiveRegion = priorInActiveRegion
+    }
+    walk(body)
+  }
+
   override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
     // We are in an #if.
     let priorInAnyIfConfig = inAnyIfConfig
@@ -216,94 +312,24 @@ private class ConfiguredRegionVisitor<Configuration: BuildConfiguration>: Syntax
     }
 
     // Walk through the clauses to find the active one.
-    var foundActive = false
-    var syntaxErrorsAllowed = false
+    var evaluator = ClauseEvaluator()
     let outerState: IfConfigRegionState = inActiveRegion ? .active : .inactive
     for clause in node.clauses {
-      let isActive: Bool
-      if let condition = clause.condition {
-        if !foundActive {
-          // Fold operators so we can evaluate this #if condition.
-          let (foldedCondition, foldDiagnostics) = IfConfigClauseSyntax.foldOperators(condition)
-          diagnostics.append(contentsOf: foldDiagnostics)
-
-          // In an active region, evaluate the condition to determine whether
-          // this clause is active. Otherwise, this clause is inactive.
-          if inActiveRegion {
-            let (thisIsActive, _, evalDiagnostics) = evaluateIfConfig(
-              condition: foldedCondition,
-              configuration: configuration
-            )
-            diagnostics.append(contentsOf: evalDiagnostics)
-
-            // Determine if there was an error that prevented us from
-            // evaluating the condition. If so, we'll allow syntax errors
-            // from here on out.
-            let hadError =
-              foldDiagnostics.contains { diag in
-                diag.diagMessage.severity == .error
-              }
-              || evalDiagnostics.contains { diag in
-                diag.diagMessage.severity == .error
-              }
-
-            if hadError {
-              isActive = false
-              syntaxErrorsAllowed = true
-            } else {
-              isActive = thisIsActive
-
-              // Determine whether syntax errors are allowed.
-              syntaxErrorsAllowed = foldedCondition.allowsSyntaxErrorsFolded
-            }
-          } else {
-            isActive = false
-
-            // Determine whether syntax errors are allowed, even though we
-            // skipped evaluation of the actual condition.
-            syntaxErrorsAllowed = foldedCondition.allowsSyntaxErrorsFolded
-          }
-        } else {
-          // We already found an active condition, so this is inactive.
-          isActive = false
-        }
-      } else {
-        // This is an #else. It's active if we haven't found an active clause
-        // yet and are in an active region.
-        isActive = !foundActive && inActiveRegion
-      }
+      let currentState = evaluateClause(condition: clause.condition, evaluator: &evaluator)
 
       // If this is the active clause, record it as such.
-      if isActive {
+      if currentState == .active {
         activeClauses[node] = clause
       }
 
-      // Determine and record the current state.
-      let currentState: IfConfigRegionState
-      switch (isActive, syntaxErrorsAllowed) {
-      case (true, _): currentState = .active
-      case (false, false): currentState = .inactive
-      case (false, true): currentState = .unparsed
-      }
-
       // If there is a state change, record it.
-      if !priorInAnyIfConfig || currentState != .inactive || currentState != outerState {
+      if isStateChange(currentState, from: outerState, inAnyIfConfig: priorInAnyIfConfig) {
         regions.append((clause, currentState))
       }
 
       // If this is a parsed region, recurse into it.
       if currentState != .unparsed, let elements = clause.elements {
-        let priorInActiveRegion = inActiveRegion
-        inActiveRegion = isActive
-        defer {
-          inActiveRegion = priorInActiveRegion
-        }
-        walk(elements)
-      }
-
-      // Note when we found an active clause.
-      if isActive {
-        foundActive = true
+        walkClauseBody(elements, state: currentState)
       }
     }
 
