@@ -2880,7 +2880,8 @@ extension Parser {
   /// Parse a pattern-matching clause for a case statement,
   /// including the guard expression.
   mutating func parseGuardedCasePattern() -> (RawPatternSyntax, RawWhereClauseSyntax?) {
-    let pattern = self.parseMatchingPattern(context: .matching)
+    // Like in the C++ parser, this isn't a statement condition: a `:` follows the pattern, not the body of a statement.
+    let pattern = self.parseMatchingPattern(context: .matching, flavor: .basic)
 
     // Parse the optional 'where' guard, with this particular pattern's bound
     // vars in scope.

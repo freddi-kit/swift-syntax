@@ -213,7 +213,12 @@ extension Parser {
 extension Parser {
   /// Parse a pattern that appears immediately under syntax for conditionals like
   /// for-in loops and guard clauses.
-  mutating func parseMatchingPattern(context: PatternContext) -> RawPatternSyntax {
+  ///
+  /// `flavor` is `.stmtCondition` if the body of a statement follows the pattern.
+  mutating func parseMatchingPattern(
+    context: PatternContext,
+    flavor: ExprFlavor = .stmtCondition
+  ) -> RawPatternSyntax {
     // Parse productions that can only be patterns.
     switch self.at(anyIn: MatchingPatternStart.self) {
     case (.lhs(.is), let handle)?:
@@ -229,7 +234,7 @@ extension Parser {
     case (.rhs(let introducer), let handle)?
     where self.withLookahead { $0.shouldParsePatternBinding(introducer: introducer) }:
       let bindingSpecifier = self.eat(handle)
-      let value = self.parseMatchingPattern(context: .bindingIntroducer)
+      let value = self.parseMatchingPattern(context: .bindingIntroducer, flavor: flavor)
       return RawPatternSyntax(
         RawValueBindingPatternSyntax(
           bindingSpecifier: bindingSpecifier,
@@ -255,7 +260,7 @@ extension Parser {
 
     // Fall back to expression parsing for ambiguous forms. Name lookup will
     // disambiguate.
-    let patternSyntax = self.parseSequenceExpression(flavor: .stmtCondition, pattern: context)
+    let patternSyntax = self.parseSequenceExpression(flavor: flavor, pattern: context)
     if let pat = patternSyntax.as(RawPatternExprSyntax.self) {
       // The most common case here is to parse something that was a lexically
       // obvious pattern, which will come back wrapped in an immediate

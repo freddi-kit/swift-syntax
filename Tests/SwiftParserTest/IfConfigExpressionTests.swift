@@ -204,6 +204,14 @@ final class IfConfigExpressionTests: ParserTestCase {
     )
   }
 
+  /// No statement body follows the pattern of a `case` in a `switch`, so parentheses aren't needed.
+  func testSwitchCasePatterns() {
+    assertParse("switch x { case #if A { 1 } else { 2 }: break }")
+    assertParse("switch x { case 1 + #if A { 1 } else { 2 }, #if A { 5 } else { 6 }: break }")
+    assertParse("switch x { case let #if A { 1 } else { 2 }: break }")
+    assertParse("switch x { case 1 where #if A { true } else { false }: break }")
+  }
+
   /// At the start of a statement, `#if` is always a directive.
   func testStatementStartOnSingleLine() {
     assertParse(
