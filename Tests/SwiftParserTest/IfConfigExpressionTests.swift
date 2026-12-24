@@ -321,6 +321,42 @@ final class IfConfigExpressionTests: ParserTestCase {
     )
   }
 
+  /// The rest of a branch is skipped up to its `}`, whatever it is.
+  func testRestOfBranchIsSkipped() {
+    assertParse(
+      "let x = #if A { new 1️⃣#if B { 1 } else { 2 } } else { 0 }",
+      diagnostics: [
+        DiagnosticSpec(message: "unexpected code '#if B { 1 } else { 2 }' in branch of '#if' expression")
+      ]
+    )
+    assertParse(
+      "let x = #if A { 1 1️⃣return 2 } else { 0 }",
+      diagnostics: [
+        DiagnosticSpec(message: "unexpected code 'return 2' in branch of '#if' expression")
+      ]
+    )
+    assertParse(
+      "let x = #if A { 1 1️⃣func f() { } } else { 0 }",
+      diagnostics: [
+        DiagnosticSpec(message: "unexpected code 'func f() { }' in branch of '#if' expression")
+      ]
+    )
+  }
+
+  /// The missing `else` branch is the only error.
+  func testMissingElseInCondition() {
+    assertParse(
+      "if #if A { true } 1️⃣{ }",
+      diagnostics: [
+        DiagnosticSpec(
+          message: "'#if' expression must have an 'else' branch",
+          fixIts: ["insert branch of '#if' expression"]
+        )
+      ],
+      fixedSource: "if #if A { true } else { <#expression#>\n} { }"
+    )
+  }
+
   /// The `#else` and `#endif` belong to the enclosing directive.
   func testMissingElseInsideDirective() {
     assertParse(

@@ -149,6 +149,28 @@ public class IfConfigExpressionTests: XCTestCase {
     )
   }
 
+  func testMissingNodeAtEndOfBranch() {
+    // A node that is missing at the end of a branch is in that branch, so that its error isn't reported if the branch
+    // is unparsed.
+    for source in [
+      "let x = #if compiler(>=8) { 2 + } else { 0 }",
+      "let x = #if compiler(>=8) { f(1, } else { 0 }",
+      "let x = #if NO { 1 } else #if compiler(>=8) { 2 + } else { 0 }",
+      "let x = #if compiler(>=5) { 1 } else { 2 + }",
+    ] {
+      let tree = parse(source)
+      let regions = tree.configuredRegions(in: configuration)
+      let missing = tree.tokens(viewMode: .all).filter { $0.presence == .missing }
+      XCTAssertFalse(missing.isEmpty, source)
+      XCTAssertEqual(missing.map { regions.isActive($0) }, missing.map { _ in .unparsed }, source)
+    }
+    // The node after the branch is not.
+    let tree = parse("let x = #if compiler(>=8) { 1 } else { 0 } +")
+    let regions = tree.configuredRegions(in: configuration)
+    let missing = tree.tokens(viewMode: .all).filter { $0.presence == .missing }
+    XCTAssertEqual(missing.map { regions.isActive($0) }, [.active])
+  }
+
   func testVisitor() {
     class Visitor: ActiveSyntaxVisitor {
       var names: [String] = []

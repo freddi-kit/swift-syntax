@@ -131,8 +131,10 @@ public struct ConfiguredRegions {
     var index = low == 0 ? nil : low - 1
     while let currentIndex = index {
       let region = expressionRegionTree[currentIndex]
+      // The end is included like it is for the clauses of an `#if` directive, because that is where a node that is
+      // missing at the end of the branch is.
       let range = region.clause.bodyRange
-      if range.contains(position) || (range.isEmpty && range.lowerBound == position) {
+      if range.lowerBound <= position && position <= range.upperBound {
         return region
       }
       index = region.parentIndex

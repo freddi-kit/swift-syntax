@@ -675,7 +675,8 @@ extension Parser {
     // '#if' expressions don't allow postfix syntax either.
     if !flavor.isPoundIfCondition, self.atStartOfIfConfigExpression() {
       let ifConfigExpr = RawExprSyntax(self.parseIfConfigExpression())
-      guard case .stmtCondition = flavor else {
+      // Like the C++ parser, don't ask for parentheses if the expression has an error already.
+      guard case .stmtCondition = flavor, !ifConfigExpr.hasError else {
         return ifConfigExpr
       }
       // The branches are hard to tell apart from the body of a statement, so parentheses are required.

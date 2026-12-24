@@ -2782,23 +2782,17 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
     if node.leftParen.isMissing, node.rightParen.isMissing,
       let ifConfigExpr = node.elements.only?.expression.as(IfConfigExprSyntax.self)
     {
-      let handledNodes = [node.leftParen.id, node.rightParen.id]
-      if ifConfigExpr.hasError {
-        // Fix the expression first.
-        self.handledNodes.append(contentsOf: handledNodes)
-      } else {
-        addDiagnostic(
-          ifConfigExpr,
-          .ifConfigExprMustBeInParentheses,
-          fixIts: [
-            FixIt(
-              message: InsertTokenFixIt(missingNodes: [Syntax(node.leftParen), Syntax(node.rightParen)]),
-              changes: [.makePresent(node.leftParen), .makePresent(node.rightParen)]
-            )
-          ],
-          handledNodes: handledNodes
-        )
-      }
+      addDiagnostic(
+        ifConfigExpr,
+        .ifConfigExprMustBeInParentheses,
+        fixIts: [
+          FixIt(
+            message: InsertTokenFixIt(missingNodes: [Syntax(node.leftParen), Syntax(node.rightParen)]),
+            changes: [.makePresent(node.leftParen), .makePresent(node.rightParen)]
+          )
+        ],
+        handledNodes: [node.leftParen.id, node.rightParen.id]
+      )
     }
     return .visitChildren
   }
