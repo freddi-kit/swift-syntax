@@ -39,6 +39,9 @@ import SwiftDiagnostics
 public struct ConfiguredRegions {
   let regions: [(ifClause: IfConfigClauseSyntax, state: IfConfigRegionState)]
 
+  /// For each element of `regions`, the index of the innermost region that contains it.
+  let regionParentIndices: [Int?]
+
   // A mapping from each of the #if declarations that have been evaluated to
   // the active clause. Absence from this map means that there is no active
   // clause, either because every clause failed or because the entire #if
@@ -48,6 +51,10 @@ public struct ConfiguredRegions {
   /// A branch of an `#if` expression.
   struct ExpressionRegion {
     let clause: IfConfigExprClauseSyntax
+
+    /// The range between the braces of the branch, which is subject to the condition.
+    let bodyRange: Range<AbsolutePosition>
+
     let state: IfConfigRegionState
 
     /// The index of the innermost region in `expressionRegionTree` that contains this one.
@@ -76,70 +83,35 @@ public struct ConfiguredRegions {
   /// This operation takes time that is logarthmic in the number of regions
   /// in the syntax tree.
   public func isActive(_ node: some SyntaxProtocol) -> IfConfigRegionState {
-    // Find the slice of the regions in which this node lands.
-    var currentSlice = regions[...]
-    while !currentSlice.isEmpty {
-      let middle = currentSlice.startIndex + currentSlice.count / 2
+    let position = node.position
 
-      // If the node is prior to the start of the middle, take the left-hand side.
-      if node.position < currentSlice[middle].ifClause.regionStart {
-        currentSlice = currentSlice[..<middle]
-        continue
-      }
+    // Find the innermost region in which this node lands.
+    let region = innermostRegionIndex(
+      containing: position,
+      count: regions.count,
+      start: { regions[$0].ifClause.regionStart },
+      end: { regions[$0].ifClause.endPosition },
+      parent: { regionParentIndices[$0] }
+    ).map { regions[$0] }
 
-      // If the node is after the end of the middle, take the right-hand side.
-      if node.position > currentSlice[middle].ifClause.endPosition {
-        currentSlice = currentSlice[(middle + 1)...]
-        continue
-      }
+    // Likewise for the branches of `#if` expressions. The end is included like it is for the clauses of an `#if`
+    // directive, because that is where a node that is missing at the end of the branch is.
+    let expressionRegion = innermostRegionIndex(
+      containing: position,
+      count: expressionRegionTree.count,
+      start: { expressionRegionTree[$0].bodyRange.lowerBound },
+      end: { expressionRegionTree[$0].bodyRange.upperBound },
+      parent: { expressionRegionTree[$0].parentIndex }
+    ).map { expressionRegionTree[$0] }
 
-      // We cannot narrow the range any further.
-      break
-    }
-
-    // Find the last region in which this node lands. If there is no such
-    // region, this is active.
-    let region = currentSlice.last { region in
-      (region.ifClause.regionStart...region.ifClause.endPosition).contains(node.position)
-    }
-
-    // If the node is also in a branch of an `#if` expression, the innermost of
-    // the two determines the state.
-    if let expressionRegion = innermostExpressionRegion(containing: node.position),
-      region.map({ $0.ifClause.regionStart <= expressionRegion.clause.bodyRange.lowerBound }) ?? true
+    // If the node is in both, the innermost of the two determines the state. If
+    // there is no such region, this is active.
+    if let expressionRegion,
+      region.map({ $0.ifClause.regionStart <= expressionRegion.bodyRange.lowerBound }) ?? true
     {
       return expressionRegion.state
     }
     return region?.state ?? .active
-  }
-
-  /// Find the innermost branch of an `#if` expression that contains the given position.
-  private func innermostExpressionRegion(containing position: AbsolutePosition) -> ExpressionRegion? {
-    // Find the last region that starts at or before the position.
-    var low = 0
-    var high = expressionRegionTree.count
-    while low < high {
-      let middle = low + (high - low) / 2
-      if expressionRegionTree[middle].clause.bodyRange.lowerBound <= position {
-        low = middle + 1
-      } else {
-        high = middle
-      }
-    }
-
-    // Either this region or one of the regions around it contains the position.
-    var index = low == 0 ? nil : low - 1
-    while let currentIndex = index {
-      let region = expressionRegionTree[currentIndex]
-      // The end is included like it is for the clauses of an `#if` directive, because that is where a node that is
-      // missing at the end of the branch is.
-      let range = region.clause.bodyRange
-      if range.lowerBound <= position && position <= range.upperBound {
-        return region
-      }
-      index = region.parentIndex
-    }
-    return nil
   }
 
   /// Determine which clause of an `#if` declaration was active within this
@@ -213,6 +185,7 @@ extension ConfiguredRegions {
   public static var empty: ConfiguredRegions {
     ConfiguredRegions(
       regions: [],
+      regionParentIndices: [],
       activeClauses: [:],
       expressionRegionTree: [],
       activeExpressionClauses: [:],
@@ -227,6 +200,40 @@ extension IfConfigClauseSyntax {
   fileprivate var regionStart: AbsolutePosition {
     condition?.endPosition ?? elements?._syntaxNode.position ?? poundKeyword.endPosition
   }
+}
+
+/// Find the innermost region that contains the given position, among regions that are sorted by their start.
+///
+/// A region is given by its index: `start` and `end` are its bounds, of which the end is included, and `parent` is
+/// the innermost region that contains it.
+private func innermostRegionIndex(
+  containing position: AbsolutePosition,
+  count: Int,
+  start: (Int) -> AbsolutePosition,
+  end: (Int) -> AbsolutePosition,
+  parent: (Int) -> Int?
+) -> Int? {
+  // Find the last region that starts at or before the position.
+  var low = 0
+  var high = count
+  while low < high {
+    let middle = low + (high - low) / 2
+    if start(middle) <= position {
+      low = middle + 1
+    } else {
+      high = middle
+    }
+  }
+
+  // Either this region or one of the regions around it contains the position.
+  var index = low == 0 ? nil : low - 1
+  while let currentIndex = index {
+    if position <= end(currentIndex) {
+      return currentIndex
+    }
+    index = parent(currentIndex)
+  }
+  return nil
 }
 
 extension IfConfigExprClauseSyntax {
@@ -267,6 +274,7 @@ extension SyntaxProtocol {
     visitor.walk(self)
     return ConfiguredRegions(
       regions: visitor.regions,
+      regionParentIndices: visitor.regionParentIndices,
       activeClauses: visitor.activeClauses,
       expressionRegionTree: visitor.expressionRegions,
       activeExpressionClauses: visitor.activeExpressionClauses,
@@ -281,6 +289,12 @@ private class ConfiguredRegionVisitor<Configuration: BuildConfiguration>: Syntax
 
   /// The regions we've found so far.
   var regions: [(IfConfigClauseSyntax, IfConfigRegionState)] = []
+
+  /// For each element of `regions`, the index of the innermost region that contains it.
+  var regionParentIndices: [Int?] = []
+
+  /// The index in `regions` of the innermost region we are currently in.
+  var enclosingRegion: Int? = nil
 
   /// Whether we are currently within an active region.
   var inActiveRegion = true
@@ -410,9 +424,11 @@ private class ConfiguredRegionVisitor<Configuration: BuildConfiguration>: Syntax
   override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
     // We are in an #if.
     let priorInAnyIfConfig = inAnyIfConfig
+    let priorEnclosingRegion = enclosingRegion
     inAnyIfConfig = true
     defer {
       inAnyIfConfig = priorInAnyIfConfig
+      enclosingRegion = priorEnclosingRegion
     }
 
     // Walk through the clauses to find the active one.
@@ -427,8 +443,11 @@ private class ConfiguredRegionVisitor<Configuration: BuildConfiguration>: Syntax
       }
 
       // If there is a state change, record it.
+      enclosingRegion = priorEnclosingRegion
       if isStateChange(currentState, from: outerState, inAnyIfConfig: priorInAnyIfConfig) {
         regions.append((clause, currentState))
+        regionParentIndices.append(priorEnclosingRegion)
+        enclosingRegion = regions.count - 1
       }
 
       // If this is a parsed region, recurse into it.
@@ -462,7 +481,7 @@ private class ConfiguredRegionVisitor<Configuration: BuildConfiguration>: Syntax
       enclosingExpressionRegion = priorEnclosingRegion
       if isStateChange(currentState, from: outerState, inAnyIfConfig: priorInAnyIfConfig) {
         expressionRegions.append(
-          .init(clause: clause, state: currentState, parentIndex: priorEnclosingRegion)
+          .init(clause: clause, bodyRange: clause.bodyRange, state: currentState, parentIndex: priorEnclosingRegion)
         )
         enclosingExpressionRegion = expressionRegions.count - 1
       }
