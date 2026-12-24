@@ -330,6 +330,20 @@ final class IfConfigExpressionTests: ParserTestCase {
       ]
     )
     assertParse(
+      """
+      let x = #if A { new
+      1️⃣#if B
+      b
+      #else
+      c
+      #endif
+      } else { 0 }
+      """,
+      diagnostics: [
+        DiagnosticSpec(message: "unexpected code in branch of '#if' expression")
+      ]
+    )
+    assertParse(
       "let x = #if A { 1 1️⃣return 2 } else { 0 }",
       diagnostics: [
         DiagnosticSpec(message: "unexpected code 'return 2' in branch of '#if' expression")

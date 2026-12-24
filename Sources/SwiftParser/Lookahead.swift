@@ -420,9 +420,8 @@ extension Parser.Lookahead {
           if self.at(.poundElse, .poundElseif) {
             stack.append(.skipSingle)
           } else {
-            self.consume(if: .poundElseif)
+            self.consume(if: .poundEndif)
           }
-          return
         }
       case .skipUntil(let t1, let t2):
         if !self.at(.endOfFile, t1, t2) && !self.at(.poundEndif, .poundElse, .poundElseif) {
