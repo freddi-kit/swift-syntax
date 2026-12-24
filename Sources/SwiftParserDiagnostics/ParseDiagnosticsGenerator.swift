@@ -1863,6 +1863,58 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
     return .visitChildren
   }
 
+  @_spi(ExperimentalLanguageFeatures)
+  public override func visit(_ node: IfConfigExprClauseSyntax) -> SyntaxVisitorContinueKind {
+    if shouldSkip(node) {
+      return .skipChildren
+    }
+
+    if node.isMissingAllTokens, node.elseKeyword != nil, node.unexpectedBeforeElseKeyword == nil {
+      addDiagnostic(
+        node,
+        .ifConfigExprMustHaveElse,
+        fixIts: [FixIt(message: InsertTokenFixIt(missingNodes: [Syntax(node)]), changes: [.makePresent(node)])],
+        handledNodes: [node.id]
+      )
+      return .skipChildren
+    }
+
+    // `#else {` or `#elseif B {` in place of `else {` or `else #if B {`.
+    if let unexpected = node.unexpectedBeforeElseKeyword,
+      let directive = unexpected.only?.as(TokenSyntax.self),
+      directive.tokenKind == .poundElse || directive.tokenKind == .poundElseif,
+      let elseKeyword = node.elseKeyword, elseKeyword.isMissing
+    {
+      let replacements = [elseKeyword] + (node.poundIf.map { [$0] } ?? [])
+      var changes: [FixIt.MultiNodeChange] = [
+        .makeMissing(unexpected, transferTrivia: false),
+        .makePresent(
+          elseKeyword,
+          leadingTrivia: directive.leadingTrivia,
+          trailingTrivia: node.poundIf == nil ? directive.trailingTrivia : .space
+        ),
+      ]
+      if let poundIf = node.poundIf {
+        changes.append(.makePresent(poundIf, trailingTrivia: directive.trailingTrivia))
+      }
+      addDiagnostic(
+        unexpected,
+        DirectiveInIfConfigExpr(directive: directive, replacements: replacements),
+        fixIts: [
+          FixIt(
+            message: ReplaceTokensFixIt(
+              replaceTokens: [directive],
+              replacements: replacements.map { $0.with(\.trailingTrivia, .space) }
+            ),
+            changes: changes
+          )
+        ],
+        handledNodes: [unexpected.id] + replacements.map(\.id)
+      )
+    }
+    return .visitChildren
+  }
+
   public override func visit(_ node: IfExprSyntax) -> SyntaxVisitorContinueKind {
     if shouldSkip(node) {
       return .skipChildren
@@ -2719,6 +2771,34 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
         ],
         handledNodes: [node.expression.id]
       )
+    }
+    return .visitChildren
+  }
+
+  public override func visit(_ node: TupleExprSyntax) -> SyntaxVisitorContinueKind {
+    if shouldSkip(node) {
+      return .skipChildren
+    }
+    if node.leftParen.isMissing, node.rightParen.isMissing,
+      let ifConfigExpr = node.elements.only?.expression.as(IfConfigExprSyntax.self)
+    {
+      let handledNodes = [node.leftParen.id, node.rightParen.id]
+      if ifConfigExpr.hasError {
+        // Fix the expression first.
+        self.handledNodes.append(contentsOf: handledNodes)
+      } else {
+        addDiagnostic(
+          ifConfigExpr,
+          .ifConfigExprMustBeInParentheses,
+          fixIts: [
+            FixIt(
+              message: InsertTokenFixIt(missingNodes: [Syntax(node.leftParen), Syntax(node.rightParen)]),
+              changes: [.makePresent(node.leftParen), .makePresent(node.rightParen)]
+            )
+          ],
+          handledNodes: handledNodes
+        )
+      }
     }
     return .visitChildren
   }

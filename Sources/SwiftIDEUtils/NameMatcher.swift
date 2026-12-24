@@ -11,7 +11,7 @@
 //===----------------------------------------------------------------------===//
 
 @_spi(RawSyntax) import SwiftParser
-public import SwiftSyntax
+@_spi(ExperimentalLanguageFeatures) public import SwiftSyntax
 
 /// Given a set of positions in a source file, resolve the names of the
 /// declarations that are referenced at these locations and, if they refer to
@@ -338,6 +338,17 @@ public class NameMatcher: SyntaxAnyVisitor {
   }
 
   public override func visitPost(_ node: IfConfigDeclSyntax) {
+    isActiveStack.removeLast()
+  }
+
+  @_spi(ExperimentalLanguageFeatures)
+  public override func visit(_ node: IfConfigExprSyntax) -> SyntaxVisitorContinueKind {
+    isActiveStack.append(false)
+    return .visitChildren
+  }
+
+  @_spi(ExperimentalLanguageFeatures)
+  public override func visitPost(_ node: IfConfigExprSyntax) {
     isActiveStack.removeLast()
   }
 

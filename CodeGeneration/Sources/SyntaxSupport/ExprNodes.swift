@@ -1051,6 +1051,89 @@ public let EXPR_NODES: [Node] = [
   ),
 
   Node(
+    kind: .ifConfigExprClauseList,
+    base: .syntaxCollection,
+    experimentalFeature: .ifConfigExpressions,
+    nameForDiagnostics: nil,
+    elementChoices: [.ifConfigExprClause]
+  ),
+
+  Node(
+    kind: .ifConfigExprClause,
+    base: .syntax,
+    experimentalFeature: .ifConfigExpressions,
+    nameForDiagnostics: "branch of '#if' expression",
+    documentation: """
+      A single branch of an ``IfConfigExprSyntax``.
+
+      All branches but the first start with `else`. All branches but the last have a condition.
+      """,
+    traits: ["Braced"],
+    children: [
+      Child(
+        name: "elseKeyword",
+        kind: .token(choices: [.keyword(.else)]),
+        documentation: "The `else` keyword. This is `nil` for the first branch.",
+        isOptional: true
+      ),
+      Child(
+        name: "poundIf",
+        kind: .token(choices: [.token(.poundIf)]),
+        documentation: "The `#if` keyword. This is `nil` for the final `else` branch.",
+        isOptional: true
+      ),
+      Child(
+        name: "condition",
+        kind: .node(kind: .expr),
+        nameForDiagnostics: "condition",
+        documentation: "The compilation condition. This is `nil` for the final `else` branch.",
+        isOptional: true
+      ),
+      Child(
+        name: "leftBrace",
+        kind: .token(choices: [.token(.leftBrace)])
+      ),
+      Child(
+        name: "expression",
+        kind: .node(kind: .expr),
+        documentation: "The value of the `#if` expression if this branch is active."
+      ),
+      Child(
+        name: "rightBrace",
+        kind: .token(choices: [.token(.rightBrace)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .ifConfigExpr,
+    base: .expr,
+    experimentalFeature: .ifConfigExpressions,
+    nameForDiagnostics: "'#if' expression",
+    documentation: """
+      An expression that is replaced by one of its branches, depending on compilation conditions.
+
+      Unlike the branches of an ``IfExprSyntax``, the inactive branches are only parsed and not type-checked.
+
+      ### Examples
+
+      ```swift
+      let x = #if DEBUG { 1 } else { 2 }
+      ```
+
+      ```swift
+      let name = #if os(iOS) { "iOS" } else #if os(macOS) { "macOS" } else { "other" }
+      ```
+      """,
+    children: [
+      Child(
+        name: "clauses",
+        kind: .collection(kind: .ifConfigExprClauseList, collectionElementName: "Clause")
+      )
+    ]
+  ),
+
+  Node(
     kind: .ifExpr,
     base: .expr,
     nameForDiagnostics: "'if' statement",

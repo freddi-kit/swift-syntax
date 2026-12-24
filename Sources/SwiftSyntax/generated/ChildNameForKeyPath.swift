@@ -1738,6 +1738,38 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "poundEndif"
   case \IfConfigDeclSyntax.unexpectedAfterPoundEndif:
     return "unexpectedAfterPoundEndif"
+  case \IfConfigExprClauseSyntax.unexpectedBeforeElseKeyword:
+    return "unexpectedBeforeElseKeyword"
+  case \IfConfigExprClauseSyntax.elseKeyword:
+    return "elseKeyword"
+  case \IfConfigExprClauseSyntax.unexpectedBetweenElseKeywordAndPoundIf:
+    return "unexpectedBetweenElseKeywordAndPoundIf"
+  case \IfConfigExprClauseSyntax.poundIf:
+    return "poundIf"
+  case \IfConfigExprClauseSyntax.unexpectedBetweenPoundIfAndCondition:
+    return "unexpectedBetweenPoundIfAndCondition"
+  case \IfConfigExprClauseSyntax.condition:
+    return "condition"
+  case \IfConfigExprClauseSyntax.unexpectedBetweenConditionAndLeftBrace:
+    return "unexpectedBetweenConditionAndLeftBrace"
+  case \IfConfigExprClauseSyntax.leftBrace:
+    return "leftBrace"
+  case \IfConfigExprClauseSyntax.unexpectedBetweenLeftBraceAndExpression:
+    return "unexpectedBetweenLeftBraceAndExpression"
+  case \IfConfigExprClauseSyntax.expression:
+    return "expression"
+  case \IfConfigExprClauseSyntax.unexpectedBetweenExpressionAndRightBrace:
+    return "unexpectedBetweenExpressionAndRightBrace"
+  case \IfConfigExprClauseSyntax.rightBrace:
+    return "rightBrace"
+  case \IfConfigExprClauseSyntax.unexpectedAfterRightBrace:
+    return "unexpectedAfterRightBrace"
+  case \IfConfigExprSyntax.unexpectedBeforeClauses:
+    return "unexpectedBeforeClauses"
+  case \IfConfigExprSyntax.clauses:
+    return "clauses"
+  case \IfConfigExprSyntax.unexpectedAfterClauses:
+    return "unexpectedAfterClauses"
   case \IfExprSyntax.unexpectedBeforeIfKeyword:
     return "unexpectedBeforeIfKeyword"
   case \IfExprSyntax.ifKeyword:

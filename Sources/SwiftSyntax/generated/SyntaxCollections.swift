@@ -1049,6 +1049,40 @@ public struct IfConfigClauseListSyntax: SyntaxCollection, SyntaxHashable {
   public static let syntaxKind = SyntaxKind.ifConfigClauseList
 }
 
+/// - Note: Requires experimental feature `ifConfigExpressions`.
+///
+/// ### Children
+/// 
+/// `IfConfigExprClauseSyntax` `*`
+///
+/// ### Contained in
+/// 
+///  - `IfConfigExprSyntax`.`IfConfigExprSyntax/clauses`
+@_spi(ExperimentalLanguageFeatures)
+public struct IfConfigExprClauseListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = IfConfigExprClauseSyntax
+
+  public let _syntaxNode: Syntax
+
+  static func isKindOf(_ kind: SyntaxKind) -> Bool {
+    return kind == .ifConfigExprClauseList
+  }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard Self.isKindOf(node.raw.kind) else {
+      return nil
+    }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.ifConfigExprClauseList
+}
+
 /// ### Children
 /// 
 /// ``ImportPathComponentSyntax`` `*`

@@ -183,6 +183,8 @@ private func childNameForDiagnostics(_ keyPath: AnyKeyPath) -> String? {
     return "module selector"
   case \IfConfigClauseSyntax.condition:
     return "condition"
+  case \IfConfigExprClauseSyntax.condition:
+    return "condition"
   case \IfExprSyntax.body:
     return "body"
   case \IfExprSyntax.elseBody:

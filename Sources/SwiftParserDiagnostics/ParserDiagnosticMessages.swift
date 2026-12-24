@@ -212,6 +212,14 @@ extension DiagnosticMessage where Self == StaticParserError {
   public static var genericParamCantBeUsedInEnumCaseDecl: Self {
     return .init("generic signature cannot be declared in enum 'case'")
   }
+  public static var ifConfigExprMustBeInParentheses: Self {
+    .init(
+      "'#if' expression in this context is confusable with the body of the statement; enclose it in parentheses"
+    )
+  }
+  public static var ifConfigExprMustHaveElse: Self {
+    .init("'#if' expression must have an 'else' branch")
+  }
   public static var initializerInPattern: Self {
     .init("unexpected initializer in pattern; did you mean to use '='?")
   }
@@ -423,6 +431,15 @@ public struct DeinitializerSignatureError: ParserError {
     }
 
     return "deinitializers cannot have \(formatDescriptions(descriptions))"
+  }
+}
+
+public struct DirectiveInIfConfigExpr: ParserError {
+  public let directive: TokenSyntax
+  public let replacements: [TokenSyntax]
+
+  public var message: String {
+    "use \(nodesDescription(replacements, format: true)) instead of \(nodesDescription([directive], format: false)) in '#if' expression"
   }
 }
 

@@ -10,7 +10,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-@_spi(RawSyntax) internal import SwiftSyntax
+@_spi(RawSyntax) @_spi(ExperimentalLanguageFeatures) internal import SwiftSyntax
 
 extension Parser {
   mutating func atEndOfIfConfigClauseBody() -> Bool {
@@ -165,6 +165,170 @@ extension Parser {
     // We are only at a `elif` typo if it’s followed by an identifier for the condition.
     // `#elif` or `#elif(…)` could be macro invocations.
     return lookahead.at(TokenSpec(.identifier, allowAtStartOfLine: false))
+  }
+}
+
+extension TokenConsumer {
+  /// Whether the parser is at the start of an `#if` expression, i.e. an `#if` that has a `{` on the same line as its
+  /// condition.
+  ///
+  /// This does not check whether the parser is at a position where an expression is allowed.
+  mutating func atStartOfIfConfigExpression() -> Bool {
+    guard self.languageFeatures.contains(.ifConfigExpressions), self.at(.poundIf) else {
+      return false
+    }
+    var lookahead = self.lookahead()
+    lookahead.eat(.poundIf)
+    return lookahead.skipToIfConfigExpressionBranch()
+  }
+}
+
+extension Parser.Lookahead {
+  /// Skip the rest of the current line up to the `{` that starts a branch of an `#if` expression.
+  ///
+  /// - Returns: `true` if the lookahead is at that `{`.
+  fileprivate mutating func skipToIfConfigExpressionBranch() -> Bool {
+    var loopProgress = LoopProgressCondition()
+    while !self.atStartOfLine, self.hasProgressed(&loopProgress) {
+      switch self.currentToken.rawTokenKind {
+      case .leftBrace:
+        return true
+      case .endOfFile, .rightBrace, .rightParen, .rightSquare, .comma, .colon, .semicolon, .equal, .poundIf, .poundElse,
+        .poundElseif, .poundEndif:
+        return false
+      default:
+        self.skipSingle()
+      }
+    }
+    return false
+  }
+}
+
+extension Parser {
+  /// Parse an `#if` expression, e.g. `#if DEBUG { 1 } else { 2 }`.
+  ///
+  /// The caller must have checked `atStartOfIfConfigExpression`.
+  mutating func parseIfConfigExpression() -> RawIfConfigExprSyntax {
+    precondition(self.languageFeatures.contains(.ifConfigExpressions))
+    precondition(self.at(.poundIf))
+
+    var clauses = RawSyntaxNodeListBuilder<RawIfConfigExprClauseSyntax>()
+    var hasFinalElse = false
+
+    var loopProgress = LoopProgressCondition()
+    while !hasFinalElse, self.hasProgressed(&loopProgress) {
+      let unexpectedBeforeElse: RawUnexpectedNodesSyntax?
+      let elseKeyword: RawTokenSyntax?
+      let poundIf: RawTokenSyntax?
+      if clauses.isEmpty {
+        unexpectedBeforeElse = nil
+        elseKeyword = nil
+        poundIf = self.consume(if: .poundIf)
+      } else if let `else` = self.consume(if: .keyword(.else)) {
+        unexpectedBeforeElse = nil
+        elseKeyword = `else`
+        poundIf = self.consume(if: .poundIf)
+      } else if let directive = self.consumeMisspelledIfConfigExpressionElse() {
+        // `#else {` or `#elseif B {`
+        unexpectedBeforeElse = RawUnexpectedNodesSyntax([directive], arena: self.arena)
+        elseKeyword = self.missingToken(.else)
+        poundIf = directive.tokenKind == .poundElseif ? self.missingToken(.poundIf) : nil
+      } else {
+        break
+      }
+      hasFinalElse = poundIf == nil
+      clauses.append(
+        self.parseIfConfigExpressionClause(unexpectedBeforeElse, elseKeyword: elseKeyword, poundIf: poundIf),
+        allocator: self.nodeListAllocator
+      )
+    }
+
+    if !hasFinalElse {
+      clauses.append(
+        RawIfConfigExprClauseSyntax(
+          elseKeyword: self.missingToken(.else),
+          poundIf: nil,
+          condition: nil,
+          leftBrace: self.missingToken(.leftBrace),
+          expression: RawExprSyntax(RawMissingExprSyntax(arena: self.arena)),
+          rightBrace: self.missingToken(.rightBrace),
+          arena: self.arena
+        ),
+        allocator: self.nodeListAllocator
+      )
+    }
+
+    // A `#endif` at the start of a line belongs to an enclosing directive.
+    let unexpectedEndif = self.consume(if: TokenSpec(.poundEndif, allowAtStartOfLine: false))
+    return RawIfConfigExprSyntax(
+      clauses: RawIfConfigExprClauseListSyntax(elements: clauses.build(), arena: self.arena),
+      RawUnexpectedNodesSyntax([unexpectedEndif], arena: self.arena),
+      arena: self.arena
+    )
+  }
+
+  /// Consume a `#else` or `#elseif` that was used in place of `else` or `else #if` in an `#if` expression.
+  ///
+  /// If it is at the start of a line and has no `{`, it belongs to an enclosing `#if` directive instead.
+  private mutating func consumeMisspelledIfConfigExpressionElse() -> RawTokenSyntax? {
+    guard self.at(.poundElse, .poundElseif) else {
+      return nil
+    }
+    if self.atStartOfLine {
+      var lookahead = self.lookahead()
+      lookahead.consumeAnyToken()
+      guard lookahead.skipToIfConfigExpressionBranch() else {
+        return nil
+      }
+    }
+    return self.consumeAnyToken()
+  }
+
+  private mutating func parseIfConfigExpressionClause(
+    _ unexpectedBeforeElse: RawUnexpectedNodesSyntax?,
+    elseKeyword: RawTokenSyntax?,
+    poundIf: RawTokenSyntax?
+  ) -> RawIfConfigExprClauseSyntax {
+    let condition: RawExprSyntax?
+    if poundIf == nil {
+      condition = nil
+    } else if self.at(.leftBrace) {
+      // Don't parse the branch as a closure.
+      condition = RawExprSyntax(RawMissingExprSyntax(arena: self.arena))
+    } else {
+      condition = self.parseSequenceExpression(flavor: .poundIfExpression)
+    }
+
+    let (unexpectedBeforeLeftBrace, leftBrace) = self.expect(.leftBrace)
+    let expression: RawExprSyntax
+    if leftBrace.isMissing || self.at(.rightBrace) {
+      expression = RawExprSyntax(RawMissingExprSyntax(arena: self.arena))
+    } else {
+      expression = self.parseExpression(flavor: .basic, pattern: .none)
+    }
+
+    // The branch is a single expression. Everything else up to the matching brace is unexpected.
+    let unexpectedBeforeRightBrace: RawUnexpectedNodesSyntax?
+    let rightBrace: RawTokenSyntax
+    if leftBrace.isMissing {
+      unexpectedBeforeRightBrace = nil
+      rightBrace = self.missingToken(.rightBrace)
+    } else {
+      (unexpectedBeforeRightBrace, rightBrace) = self.expect(.rightBrace)
+    }
+
+    return RawIfConfigExprClauseSyntax(
+      unexpectedBeforeElse,
+      elseKeyword: elseKeyword,
+      poundIf: poundIf,
+      condition: condition,
+      unexpectedBeforeLeftBrace,
+      leftBrace: leftBrace,
+      expression: expression,
+      unexpectedBeforeRightBrace,
+      rightBrace: rightBrace,
+      arena: self.arena
+    )
   }
 }
 

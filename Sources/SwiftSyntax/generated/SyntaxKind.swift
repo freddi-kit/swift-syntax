@@ -161,6 +161,12 @@ public enum SyntaxKind: Sendable {
   case ifConfigClauseList
   case ifConfigClause
   case ifConfigDecl
+  @_spi(ExperimentalLanguageFeatures)
+  case ifConfigExprClauseList
+  @_spi(ExperimentalLanguageFeatures)
+  case ifConfigExprClause
+  @_spi(ExperimentalLanguageFeatures)
+  case ifConfigExpr
   case ifExpr
   case implementsAttributeArguments
   case implicitlyUnwrappedOptionalType
@@ -381,6 +387,8 @@ public enum SyntaxKind: Sendable {
     case .genericRequirementList:
       return true
     case .ifConfigClauseList:
+      return true
+    case .ifConfigExprClauseList:
       return true
     case .importPathComponentList:
       return true
@@ -663,6 +671,10 @@ public enum SyntaxKind: Sendable {
     case .ifConfigClause:
       return true
     case .ifConfigDecl:
+      return true
+    case .ifConfigExprClause:
+      return true
+    case .ifConfigExpr:
       return true
     case .ifExpr:
       return true
@@ -1230,6 +1242,12 @@ public enum SyntaxKind: Sendable {
       return IfConfigClauseSyntax.self
     case .ifConfigDecl:
       return IfConfigDeclSyntax.self
+    case .ifConfigExprClauseList:
+      return IfConfigExprClauseListSyntax.self
+    case .ifConfigExprClause:
+      return IfConfigExprClauseSyntax.self
+    case .ifConfigExpr:
+      return IfConfigExprSyntax.self
     case .ifExpr:
       return IfExprSyntax.self
     case .implementsAttributeArguments:
@@ -1826,6 +1844,12 @@ public enum SyntaxKind: Sendable {
       return "IfConfigClauseSyntax"
     case .ifConfigDecl:
       return "IfConfigDeclSyntax"
+    case .ifConfigExprClauseList:
+      return "IfConfigExprClauseListSyntax"
+    case .ifConfigExprClause:
+      return "IfConfigExprClauseSyntax"
+    case .ifConfigExpr:
+      return "IfConfigExprSyntax"
     case .ifExpr:
       return "IfExprSyntax"
     case .implementsAttributeArguments:
@@ -2422,6 +2446,12 @@ public enum SyntaxKind: Sendable {
       return "ifConfigClause"
     case .ifConfigDecl:
       return "ifConfigDecl"
+    case .ifConfigExprClauseList:
+      return "ifConfigExprClauseList"
+    case .ifConfigExprClause:
+      return "ifConfigExprClause"
+    case .ifConfigExpr:
+      return "ifConfigExpr"
     case .ifExpr:
       return "ifExpr"
     case .implementsAttributeArguments:

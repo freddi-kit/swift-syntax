@@ -10,7 +10,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-@_spi(RawSyntax) internal import SwiftSyntax
+@_spi(RawSyntax) @_spi(ExperimentalLanguageFeatures) internal import SwiftSyntax
 
 public enum SyntaxClassification: Sendable {
   /// An attribute starting with an `@`.
@@ -74,6 +74,10 @@ extension SyntaxClassification {
     case \IfConfigClauseSyntax.condition:
       return (.ifConfigDirective, false)
     case \IfConfigDeclSyntax.poundEndif:
+      return (.ifConfigDirective, false)
+    case \IfConfigExprClauseSyntax.poundIf:
+      return (.ifConfigDirective, false)
+    case \IfConfigExprClauseSyntax.condition:
       return (.ifConfigDirective, false)
     case \MemberTypeIdentifierSyntax.name:
       return (.type, false)

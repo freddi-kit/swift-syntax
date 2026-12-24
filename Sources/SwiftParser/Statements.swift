@@ -791,6 +791,10 @@ extension Parser {
       }
     }
 
+    // A `#if` on the next line is always a directive.
+    if !self.atStartOfLine, self.atStartOfIfConfigExpression() {
+      return true
+    }
     if self.at(anyIn: NotReturnExprStart.self) != nil {
       return false
     }

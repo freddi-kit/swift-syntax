@@ -161,6 +161,12 @@ public enum SyntaxEnum: Sendable {
   case ifConfigClauseList(IfConfigClauseListSyntax)
   case ifConfigClause(IfConfigClauseSyntax)
   case ifConfigDecl(IfConfigDeclSyntax)
+  @_spi(ExperimentalLanguageFeatures)
+  case ifConfigExprClauseList(IfConfigExprClauseListSyntax)
+  @_spi(ExperimentalLanguageFeatures)
+  case ifConfigExprClause(IfConfigExprClauseSyntax)
+  @_spi(ExperimentalLanguageFeatures)
+  case ifConfigExpr(IfConfigExprSyntax)
   case ifExpr(IfExprSyntax)
   case implementsAttributeArguments(ImplementsAttributeArgumentsSyntax)
   case implicitlyUnwrappedOptionalType(ImplicitlyUnwrappedOptionalTypeSyntax)
@@ -607,6 +613,12 @@ extension Syntax {
       return .ifConfigClause(IfConfigClauseSyntax(self)!)
     case .ifConfigDecl:
       return .ifConfigDecl(IfConfigDeclSyntax(self)!)
+    case .ifConfigExprClauseList:
+      return .ifConfigExprClauseList(IfConfigExprClauseListSyntax(self)!)
+    case .ifConfigExprClause:
+      return .ifConfigExprClause(IfConfigExprClauseSyntax(self)!)
+    case .ifConfigExpr:
+      return .ifConfigExpr(IfConfigExprSyntax(self)!)
     case .ifExpr:
       return .ifExpr(IfExprSyntax(self)!)
     case .implementsAttributeArguments:
@@ -1042,6 +1054,8 @@ public enum ExprSyntaxEnum {
   case forceUnwrapExpr(ForceUnwrapExprSyntax)
   case functionCallExpr(FunctionCallExprSyntax)
   case genericSpecializationExpr(GenericSpecializationExprSyntax)
+  @_spi(ExperimentalLanguageFeatures)
+  case ifConfigExpr(IfConfigExprSyntax)
   case ifExpr(IfExprSyntax)
   case inOutExpr(InOutExprSyntax)
   case infixOperatorExpr(InfixOperatorExprSyntax)
@@ -1124,6 +1138,8 @@ extension ExprSyntax {
       return .functionCallExpr(FunctionCallExprSyntax(self)!)
     case .genericSpecializationExpr:
       return .genericSpecializationExpr(GenericSpecializationExprSyntax(self)!)
+    case .ifConfigExpr:
+      return .ifConfigExpr(IfConfigExprSyntax(self)!)
     case .ifExpr:
       return .ifExpr(IfExprSyntax(self)!)
     case .inOutExpr:

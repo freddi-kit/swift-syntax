@@ -11,7 +11,7 @@
 //===----------------------------------------------------------------------===//
 
 import SwiftDiagnostics
-import SwiftSyntax
+@_spi(ExperimentalLanguageFeatures) import SwiftSyntax
 
 /// Captures sufficient information to determine the active clause for an `#if`
 /// either by querying existing configured regions or by evaluating the
@@ -38,6 +38,24 @@ enum ActiveClauseEvaluator {
     for node: IfConfigDeclSyntax,
     diagnostics: inout [Diagnostic]
   ) -> IfConfigClauseSyntax? {
+    switch self {
+    case .configuredRegions(let configuredRegions):
+      return configuredRegions.activeClause(for: node)
+    case .configuration(let configuration):
+      let (activeClause, localDiagnostics) = node.activeClause(in: configuration)
+      diagnostics.append(contentsOf: localDiagnostics)
+      return activeClause
+    }
+  }
+
+  /// Determine which branch of an `#if` expression is active, if any.
+  ///
+  /// If this evaluation produced any diagnostics, they will be appended to
+  /// the diagnostics parameter.
+  func activeClause(
+    for node: IfConfigExprSyntax,
+    diagnostics: inout [Diagnostic]
+  ) -> IfConfigExprClauseSyntax? {
     switch self {
     case .configuredRegions(let configuredRegions):
       return configuredRegions.activeClause(for: node)

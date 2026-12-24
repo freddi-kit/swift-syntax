@@ -1215,6 +1215,217 @@ struct RawIfConfigDeclSyntax: RawDeclSyntaxNodeProtocol {
   }
 }
 
+struct RawIfConfigExprClauseListSyntax: RawSyntaxNodeProtocol {
+  var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .ifConfigExprClauseList
+  }
+
+  var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else {
+      return nil
+    }
+    self.init(unchecked: other.raw)
+  }
+
+  init(elements: RawSyntaxNodeList<RawIfConfigExprClauseSyntax>, arena: __shared RawSyntaxArena) {
+    let raw = RawSyntax.makeCollection(kind: .ifConfigExprClauseList, count: elements.count, arena: arena) { layout in
+      for (index, element) in elements.buffer.enumerated() {
+        layout.initializeElement(at: index, to: element.raw)
+      }
+    }
+    self.init(unchecked: raw)
+  }
+
+  var elements: [RawIfConfigExprClauseSyntax] {
+    layoutView.elements.map {
+      RawIfConfigExprClauseSyntax(raw: $0)
+    }
+  }
+}
+
+struct RawIfConfigExprClauseSyntax: RawSyntaxNodeProtocol {
+  var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .ifConfigExprClause
+  }
+
+  var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else {
+      return nil
+    }
+    self.init(unchecked: other.raw)
+  }
+
+  init(
+    _ unexpectedBeforeElseKeyword: RawUnexpectedNodesSyntax? = nil,
+    elseKeyword: RawTokenSyntax?,
+    _ unexpectedBetweenElseKeywordAndPoundIf: RawUnexpectedNodesSyntax? = nil,
+    poundIf: RawTokenSyntax?,
+    _ unexpectedBetweenPoundIfAndCondition: RawUnexpectedNodesSyntax? = nil,
+    condition: RawExprSyntax?,
+    _ unexpectedBetweenConditionAndLeftBrace: RawUnexpectedNodesSyntax? = nil,
+    leftBrace: RawTokenSyntax,
+    _ unexpectedBetweenLeftBraceAndExpression: RawUnexpectedNodesSyntax? = nil,
+    expression: some RawExprSyntaxNodeProtocol,
+    _ unexpectedBetweenExpressionAndRightBrace: RawUnexpectedNodesSyntax? = nil,
+    rightBrace: RawTokenSyntax,
+    _ unexpectedAfterRightBrace: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    self.init(unchecked: RawSyntax.makeIfConfigExprClause(
+      unexpectedBeforeElseKeyword?.raw,
+      elseKeyword: elseKeyword?.raw,
+      unexpectedBetweenElseKeywordAndPoundIf?.raw,
+      poundIf: poundIf?.raw,
+      unexpectedBetweenPoundIfAndCondition?.raw,
+      condition: condition?.raw,
+      unexpectedBetweenConditionAndLeftBrace?.raw,
+      leftBrace: leftBrace.raw,
+      unexpectedBetweenLeftBraceAndExpression?.raw,
+      expression: expression.raw,
+      unexpectedBetweenExpressionAndRightBrace?.raw,
+      rightBrace: rightBrace.raw,
+      unexpectedAfterRightBrace?.raw,
+      arena: arena
+    ))
+  }
+
+  var unexpectedBeforeElseKeyword: RawUnexpectedNodesSyntax? {
+    layoutView.unexpectedSlot(at: 0).map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  var elseKeyword: RawTokenSyntax? {
+    layoutView.realChild(at: 0).map(RawTokenSyntax.init(raw:))
+  }
+
+  var unexpectedBetweenElseKeywordAndPoundIf: RawUnexpectedNodesSyntax? {
+    layoutView.unexpectedSlot(at: 1).map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  var poundIf: RawTokenSyntax? {
+    layoutView.realChild(at: 1).map(RawTokenSyntax.init(raw:))
+  }
+
+  var unexpectedBetweenPoundIfAndCondition: RawUnexpectedNodesSyntax? {
+    layoutView.unexpectedSlot(at: 2).map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  var condition: RawExprSyntax? {
+    layoutView.realChild(at: 2).map(RawExprSyntax.init(raw:))
+  }
+
+  var unexpectedBetweenConditionAndLeftBrace: RawUnexpectedNodesSyntax? {
+    layoutView.unexpectedSlot(at: 3).map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  var leftBrace: RawTokenSyntax {
+    layoutView.realChild(at: 3).map(RawTokenSyntax.init(raw:))!
+  }
+
+  var unexpectedBetweenLeftBraceAndExpression: RawUnexpectedNodesSyntax? {
+    layoutView.unexpectedSlot(at: 4).map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  var expression: RawExprSyntax {
+    layoutView.realChild(at: 4).map(RawExprSyntax.init(raw:))!
+  }
+
+  var unexpectedBetweenExpressionAndRightBrace: RawUnexpectedNodesSyntax? {
+    layoutView.unexpectedSlot(at: 5).map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  var rightBrace: RawTokenSyntax {
+    layoutView.realChild(at: 5).map(RawTokenSyntax.init(raw:))!
+  }
+
+  var unexpectedAfterRightBrace: RawUnexpectedNodesSyntax? {
+    layoutView.unexpectedSlot(at: 6).map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+struct RawIfConfigExprSyntax: RawExprSyntaxNodeProtocol {
+  var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .ifConfigExpr
+  }
+
+  var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else {
+      return nil
+    }
+    self.init(unchecked: other.raw)
+  }
+
+  init(
+    _ unexpectedBeforeClauses: RawUnexpectedNodesSyntax? = nil,
+    clauses: RawIfConfigExprClauseListSyntax,
+    _ unexpectedAfterClauses: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    self.init(unchecked: RawSyntax.makeIfConfigExpr(
+      unexpectedBeforeClauses?.raw,
+      clauses: clauses.raw,
+      unexpectedAfterClauses?.raw,
+      arena: arena
+    ))
+  }
+
+  var unexpectedBeforeClauses: RawUnexpectedNodesSyntax? {
+    layoutView.unexpectedSlot(at: 0).map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  var clauses: RawIfConfigExprClauseListSyntax {
+    layoutView.realChild(at: 0).map(RawIfConfigExprClauseListSyntax.init(raw:))!
+  }
+
+  var unexpectedAfterClauses: RawUnexpectedNodesSyntax? {
+    layoutView.unexpectedSlot(at: 1).map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
 struct RawIfExprSyntax: RawExprSyntaxNodeProtocol {
   enum ElseBody: RawSyntaxNodeProtocol {
     case ifExpr(RawIfExprSyntax)

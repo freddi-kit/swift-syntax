@@ -1695,6 +1695,48 @@ open class SyntaxVisitor {
   open func visitPost(_ node: IfConfigDeclSyntax) {
   }
 
+  /// Visiting `IfConfigExprClauseListSyntax` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  @_spi(ExperimentalLanguageFeatures)
+  open func visit(_ node: IfConfigExprClauseListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting `IfConfigExprClauseListSyntax` and its descendants.
+  ///   - node: the node we just finished visiting.
+  @_spi(ExperimentalLanguageFeatures)
+  open func visitPost(_ node: IfConfigExprClauseListSyntax) {
+  }
+
+  /// Visiting `IfConfigExprClauseSyntax` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  @_spi(ExperimentalLanguageFeatures)
+  open func visit(_ node: IfConfigExprClauseSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting `IfConfigExprClauseSyntax` and its descendants.
+  ///   - node: the node we just finished visiting.
+  @_spi(ExperimentalLanguageFeatures)
+  open func visitPost(_ node: IfConfigExprClauseSyntax) {
+  }
+
+  /// Visiting `IfConfigExprSyntax` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  @_spi(ExperimentalLanguageFeatures)
+  open func visit(_ node: IfConfigExprSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting `IfConfigExprSyntax` and its descendants.
+  ///   - node: the node we just finished visiting.
+  @_spi(ExperimentalLanguageFeatures)
+  open func visitPost(_ node: IfConfigExprSyntax) {
+  }
+
   /// Visiting ``IfExprSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -4709,6 +4751,30 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitIfConfigExprClauseListSyntaxImpl(_ node: Syntax) {
+    if visit(IfConfigExprClauseListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(IfConfigExprClauseListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitIfConfigExprClauseSyntaxImpl(_ node: Syntax) {
+    if visit(IfConfigExprClauseSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(IfConfigExprClauseSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitIfConfigExprSyntaxImpl(_ node: Syntax) {
+    if visit(IfConfigExprSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(IfConfigExprSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitIfExprSyntaxImpl(_ node: Syntax) {
     if visit(IfExprSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -6266,6 +6332,12 @@ open class SyntaxVisitor {
       return self.visitIfConfigClauseSyntaxImpl(_:)
     case .ifConfigDecl:
       return self.visitIfConfigDeclSyntaxImpl(_:)
+    case .ifConfigExprClauseList:
+      return self.visitIfConfigExprClauseListSyntaxImpl(_:)
+    case .ifConfigExprClause:
+      return self.visitIfConfigExprClauseSyntaxImpl(_:)
+    case .ifConfigExpr:
+      return self.visitIfConfigExprSyntaxImpl(_:)
     case .ifExpr:
       return self.visitIfExprSyntaxImpl(_:)
     case .implementsAttributeArguments:
@@ -6864,6 +6936,12 @@ open class SyntaxVisitor {
       self.visitIfConfigClauseSyntaxImpl(node)
     case .ifConfigDecl:
       self.visitIfConfigDeclSyntaxImpl(node)
+    case .ifConfigExprClauseList:
+      self.visitIfConfigExprClauseListSyntaxImpl(node)
+    case .ifConfigExprClause:
+      self.visitIfConfigExprClauseSyntaxImpl(node)
+    case .ifConfigExpr:
+      self.visitIfConfigExprSyntaxImpl(node)
     case .ifExpr:
       self.visitIfExprSyntaxImpl(node)
     case .implementsAttributeArguments:

@@ -11,7 +11,7 @@
 //===----------------------------------------------------------------------===//
 
 import SwiftDiagnostics
-import SwiftSyntax
+@_spi(ExperimentalLanguageFeatures) import SwiftSyntax
 
 /// A syntax visitor that only visits the syntax nodes that are active
 /// according to a particular build configuration.
@@ -70,6 +70,14 @@ open class ActiveSyntaxVisitor: SyntaxVisitor {
     }
 
     // Skip everything else in the #if.
+    return .skipChildren
+  }
+
+  @_spi(ExperimentalLanguageFeatures)
+  open override func visit(_ node: IfConfigExprSyntax) -> SyntaxVisitorContinueKind {
+    if let activeClause = activeClauses.activeClause(for: node, diagnostics: &diagnostics) {
+      walk(activeClause.expression)
+    }
     return .skipChildren
   }
 }
@@ -132,6 +140,14 @@ open class ActiveSyntaxAnyVisitor: SyntaxAnyVisitor {
     }
 
     // Skip everything else in the #if.
+    return .skipChildren
+  }
+
+  @_spi(ExperimentalLanguageFeatures)
+  open override func visit(_ node: IfConfigExprSyntax) -> SyntaxVisitorContinueKind {
+    if let activeClause = activeClauses.activeClause(for: node, diagnostics: &diagnostics) {
+      walk(activeClause.expression)
+    }
     return .skipChildren
   }
 }

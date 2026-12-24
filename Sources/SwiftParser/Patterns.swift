@@ -247,6 +247,7 @@ extension Parser {
     // pattern directly so diagnostics describe the missing node as a pattern
     // rather than an expression wrapped in an expression-pattern.
     if !self.atStartOfExpression()
+      && !self.atStartOfIfConfigExpression()
       && !self.withLookahead({ $0.canParsePattern() })
     {
       return RawPatternSyntax(RawMissingPatternSyntax(arena: self.arena))

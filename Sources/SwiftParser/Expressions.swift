@@ -89,9 +89,24 @@ extension Parser {
     /// We don't allow allow newlines here.
     case poundIfDirective
 
+    /// Parsing the condition of an `#if` expression.
+    ///
+    /// Like `poundIfDirective`, but a `{` starts the branch instead of a trailing closure.
+    case poundIfExpression
+
     /// Parsing an attribute's arguments, which can contain declaration
     /// references like `subscript` or `deinit`.
     case attributeArguments
+
+    /// Whether this is the condition of an `#if`, which has to be on a single line.
+    var isPoundIfCondition: Bool {
+      switch self {
+      case .poundIfDirective, .poundIfExpression:
+        return true
+      case .basic, .stmtCondition, .attributeArguments:
+        return false
+      }
+    }
   }
 
   enum PatternContext {
@@ -159,7 +174,7 @@ extension Parser {
     flavor: ExprFlavor,
     pattern: PatternContext = .none
   ) -> RawExprSyntax {
-    if flavor == .poundIfDirective && self.atStartOfLine {
+    if flavor.isPoundIfCondition && self.atStartOfLine {
       return RawExprSyntax(RawMissingExprSyntax(arena: self.arena))
     }
 
@@ -180,7 +195,7 @@ extension Parser {
     while self.hasProgressed(&loopProgress) {
       guard
         !lastElement.is(RawMissingExprSyntax.self),
-        !(flavor == .poundIfDirective && self.atStartOfLine)
+        !(flavor.isPoundIfCondition && self.atStartOfLine)
       else {
         break
       }
@@ -209,7 +224,7 @@ extension Parser {
       if let rhsExpr {
         // Operator parsing returned the RHS.
         lastElement = rhsExpr
-      } else if flavor == .poundIfDirective && self.atStartOfLine {
+      } else if flavor.isPoundIfCondition && self.atStartOfLine {
         // Don't allow RHS at a newline for `#if` conditions.
         lastElement = RawExprSyntax(RawMissingExprSyntax(arena: self.arena))
         break
@@ -657,6 +672,34 @@ extension Parser {
       break
     }
 
+    // '#if' expressions don't allow postfix syntax either.
+    if !flavor.isPoundIfCondition, self.atStartOfIfConfigExpression() {
+      let ifConfigExpr = RawExprSyntax(self.parseIfConfigExpression())
+      guard case .stmtCondition = flavor else {
+        return ifConfigExpr
+      }
+      // The branches are hard to tell apart from the body of a statement, so parentheses are required.
+      return RawExprSyntax(
+        RawTupleExprSyntax(
+          leftParen: self.missingToken(.leftParen),
+          elements: RawLabeledExprListSyntax(
+            elements: self.nodeListAllocator.listOfOne(
+              RawLabeledExprSyntax(
+                label: nil,
+                colon: nil,
+                expression: ifConfigExpr,
+                trailingComma: nil,
+                arena: self.arena
+              )
+            ),
+            arena: self.arena
+          ),
+          rightParen: self.missingToken(.rightParen),
+          arena: self.arena
+        )
+      )
+    }
+
     // An operator that is separated from its operand is a prefix operator
     // with a space after it.
     if self.at(.binaryOperator), !self.currentToken.isAtStartOfLine, !self.currentToken.tokenText.hasPrefix("/"),
@@ -843,7 +886,7 @@ extension Parser {
     var leadingExpr = start
     var loopProgress = LoopProgressCondition()
     while self.hasProgressed(&loopProgress) {
-      if flavor == .poundIfDirective && self.atStartOfLine {
+      if flavor.isPoundIfCondition && self.atStartOfLine {
         return leadingExpr
       }
 
@@ -1503,7 +1546,7 @@ extension Parser {
   mutating func parseIdentifierExpression(flavor: ExprFlavor) -> RawExprSyntax {
     var options: DeclNameOptions = .compoundNames
     switch flavor {
-    case .basic, .poundIfDirective, .stmtCondition: break
+    case .basic, .poundIfDirective, .poundIfExpression, .stmtCondition: break
     case .attributeArguments: options.insert(.keywordsUsingSpecialNames)
     }
 
@@ -2421,6 +2464,11 @@ extension Parser.Lookahead {
   mutating func atValidTrailingClosure(flavor: Parser.ExprFlavor) -> Bool {
     precondition(self.at(.leftBrace), "Couldn't be a trailing closure")
 
+    // The '{' starts the branch of an '#if' expression.
+    if case .poundIfExpression = flavor {
+      return false
+    }
+
     // If this is the start of a get/set accessor, then it isn't a trailing
     // closure.
     guard !self.withLookahead({ $0.atStartOfGetSetAccessor() }) else {
@@ -3016,7 +3064,7 @@ private extension Parser.ExprFlavor {
   /// within a particularly-flavored expression.
   var callArgumentFlavor: Parser.ExprFlavor {
     switch self {
-    case .basic, .poundIfDirective, .stmtCondition: return .basic
+    case .basic, .poundIfDirective, .poundIfExpression, .stmtCondition: return .basic
     case .attributeArguments: return .attributeArguments
     }
   }

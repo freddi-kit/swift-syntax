@@ -383,6 +383,9 @@ extension Parser.Lookahead {
       case .skipSingle:
         let t = self.at(anyIn: BracketedTokens.self)
         switch t {
+        case (.poundIf, let handle)? where self.atStartOfIfConfigExpression():
+          // An `#if` expression has no `#endif`. Its branches are skipped as `{...}`.
+          self.eat(handle)
         case (.leftParen, let handle)?:
           self.eat(handle)
           stack.append(.skipSinglePost(start: .leftParen))

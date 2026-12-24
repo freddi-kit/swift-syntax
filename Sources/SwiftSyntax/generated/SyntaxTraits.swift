@@ -917,6 +917,8 @@ extension GenericRequirementSyntax: WithTrailingCommaSyntax {}
 
 extension GuardStmtSyntax: WithCodeBlockSyntax {}
 
+extension IfConfigExprClauseSyntax: BracedSyntax {}
+
 extension IfExprSyntax: WithCodeBlockSyntax {}
 
 extension ImportDeclSyntax: WithAttributesSyntax, WithModifiersSyntax {}

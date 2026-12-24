@@ -159,6 +159,9 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case ifConfigClause
   case ifConfigClauseList
   case ifConfigDecl
+  case ifConfigExpr
+  case ifConfigExprClause
+  case ifConfigExprClauseList
   case ifExpr
   case implementsAttributeArguments
   case implicitlyUnwrappedOptionalType

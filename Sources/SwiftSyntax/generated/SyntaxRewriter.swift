@@ -1066,6 +1066,30 @@ open class SyntaxRewriter {
     return DeclSyntax(IfConfigDeclSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
+  /// Visit a `IfConfigExprClauseListSyntax`.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  @_spi(ExperimentalLanguageFeatures)
+  open func visit(_ node: IfConfigExprClauseListSyntax) -> IfConfigExprClauseListSyntax {
+    return IfConfigExprClauseListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a `IfConfigExprClauseSyntax`.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  @_spi(ExperimentalLanguageFeatures)
+  open func visit(_ node: IfConfigExprClauseSyntax) -> IfConfigExprClauseSyntax {
+    return IfConfigExprClauseSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a `IfConfigExprSyntax`.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  @_spi(ExperimentalLanguageFeatures)
+  open func visit(_ node: IfConfigExprSyntax) -> ExprSyntax {
+    return ExprSyntax(IfConfigExprSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
   /// Visit a ``IfExprSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -2898,6 +2922,21 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitIfConfigExprClauseListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(IfConfigExprClauseListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitIfConfigExprClauseSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(IfConfigExprClauseSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitIfConfigExprSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(IfConfigExprSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitIfExprSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(IfExprSyntax(unsafeCasting: node)))
   }
@@ -3984,6 +4023,12 @@ open class SyntaxRewriter {
       return self.visitIfConfigClauseSyntaxImpl(_:)
     case .ifConfigDecl:
       return self.visitIfConfigDeclSyntaxImpl(_:)
+    case .ifConfigExprClauseList:
+      return self.visitIfConfigExprClauseListSyntaxImpl(_:)
+    case .ifConfigExprClause:
+      return self.visitIfConfigExprClauseSyntaxImpl(_:)
+    case .ifConfigExpr:
+      return self.visitIfConfigExprSyntaxImpl(_:)
     case .ifExpr:
       return self.visitIfExprSyntaxImpl(_:)
     case .implementsAttributeArguments:
@@ -4582,6 +4627,12 @@ open class SyntaxRewriter {
       return visitIfConfigClauseSyntaxImpl(node)
     case .ifConfigDecl:
       return visitIfConfigDeclSyntaxImpl(node)
+    case .ifConfigExprClauseList:
+      return visitIfConfigExprClauseListSyntaxImpl(node)
+    case .ifConfigExprClause:
+      return visitIfConfigExprClauseSyntaxImpl(node)
+    case .ifConfigExpr:
+      return visitIfConfigExprSyntaxImpl(node)
     case .ifExpr:
       return visitIfExprSyntaxImpl(node)
     case .implementsAttributeArguments:

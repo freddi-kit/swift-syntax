@@ -11,7 +11,7 @@
 //===----------------------------------------------------------------------===//
 
 import SwiftDiagnostics
-import SwiftSyntax
+@_spi(ExperimentalLanguageFeatures) import SwiftSyntax
 
 extension IfConfigDeclSyntax {
   /// Given a particular build configuration, determine which clause (if any) is the "active" clause.
@@ -36,6 +36,18 @@ extension IfConfigDeclSyntax {
   public func activeClause(
     in configuration: some BuildConfiguration
   ) -> (clause: IfConfigClauseSyntax?, diagnostics: [Diagnostic]) {
+    return firstActiveClause(of: clauses, condition: \.condition, in: configuration)
+  }
+}
+
+extension IfConfigExprSyntax {
+  /// Given a particular build configuration, determine which branch of the `#if` expression is active.
+  ///
+  /// This is only `nil` if the expression has no `else` branch, which the parser never produces.
+  @_spi(ExperimentalLanguageFeatures)
+  public func activeClause(
+    in configuration: some BuildConfiguration
+  ) -> (clause: IfConfigExprClauseSyntax?, diagnostics: [Diagnostic]) {
     return firstActiveClause(of: clauses, condition: \.condition, in: configuration)
   }
 }

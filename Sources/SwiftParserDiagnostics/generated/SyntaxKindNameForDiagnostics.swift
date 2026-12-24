@@ -222,6 +222,10 @@ extension SyntaxKind {
       return "conditional compilation clause"
     case .ifConfigDecl:
       return "conditional compilation block"
+    case .ifConfigExprClause:
+      return "branch of '#if' expression"
+    case .ifConfigExpr:
+      return "'#if' expression"
     case .ifExpr:
       return "'if' statement"
     case .implementsAttributeArguments:

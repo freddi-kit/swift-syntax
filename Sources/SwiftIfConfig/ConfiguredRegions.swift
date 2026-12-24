@@ -11,7 +11,7 @@
 //===----------------------------------------------------------------------===//
 
 import SwiftDiagnostics
-import SwiftSyntax
+@_spi(ExperimentalLanguageFeatures) import SwiftSyntax
 
 /// Describes all of the #if/#elseif/#else clauses within the given syntax node,
 /// indicating their active state. This operation will recurse into all
@@ -44,6 +44,23 @@ public struct ConfiguredRegions {
   // clause, either because every clause failed or because the entire #if
   // itself is inactive.
   var activeClauses: [IfConfigDeclSyntax: IfConfigClauseSyntax]
+
+  /// A branch of an `#if` expression.
+  struct ExpressionRegion {
+    let clause: IfConfigExprClauseSyntax
+    let state: IfConfigRegionState
+
+    /// The index of the innermost region in `expressionRegionTree` that contains this one.
+    let parentIndex: Int?
+  }
+
+  /// The branches of all `#if` expressions, in source order.
+  ///
+  /// These are separate from `regions` because its elements are `IfConfigClauseSyntax`.
+  let expressionRegionTree: [ExpressionRegion]
+
+  /// Like `activeClauses`, but for `#if` expressions.
+  let activeExpressionClauses: [IfConfigExprSyntax: IfConfigExprClauseSyntax]
 
   /// The set of diagnostics produced when evaluating the configured regions.
   public let diagnostics: [Diagnostic]
@@ -82,9 +99,45 @@ public struct ConfiguredRegions {
 
     // Find the last region in which this node lands. If there is no such
     // region, this is active.
-    return currentSlice.last { region in
+    let region = currentSlice.last { region in
       (region.ifClause.regionStart...region.ifClause.endPosition).contains(node.position)
-    }?.state ?? .active
+    }
+
+    // If the node is also in a branch of an `#if` expression, the innermost of
+    // the two determines the state.
+    if let expressionRegion = innermostExpressionRegion(containing: node.position),
+      region.map({ $0.ifClause.regionStart <= expressionRegion.clause.bodyRange.lowerBound }) ?? true
+    {
+      return expressionRegion.state
+    }
+    return region?.state ?? .active
+  }
+
+  /// Find the innermost branch of an `#if` expression that contains the given position.
+  private func innermostExpressionRegion(containing position: AbsolutePosition) -> ExpressionRegion? {
+    // Find the last region that starts at or before the position.
+    var low = 0
+    var high = expressionRegionTree.count
+    while low < high {
+      let middle = low + (high - low) / 2
+      if expressionRegionTree[middle].clause.bodyRange.lowerBound <= position {
+        low = middle + 1
+      } else {
+        high = middle
+      }
+    }
+
+    // Either this region or one of the regions around it contains the position.
+    var index = low == 0 ? nil : low - 1
+    while let currentIndex = index {
+      let region = expressionRegionTree[currentIndex]
+      let range = region.clause.bodyRange
+      if range.contains(position) || (range.isEmpty && range.lowerBound == position) {
+        return region
+      }
+      index = region.parentIndex
+    }
+    return nil
   }
 
   /// Determine which clause of an `#if` declaration was active within this
@@ -96,6 +149,26 @@ public struct ConfiguredRegions {
   /// inactive (or unparsed) region and therefore cannot have an active clause.
   public func activeClause(for node: IfConfigDeclSyntax) -> IfConfigClauseSyntax? {
     return activeClauses[node]
+  }
+
+  /// The branches of all `#if` expressions, in source order.
+  ///
+  /// These are not part of the collection of `#if` directive clauses. As there, branches in an
+  /// inactive region are only included if they are unparsed.
+  @_spi(ExperimentalLanguageFeatures)
+  public var expressionRegions:
+    some RandomAccessCollection<(clause: IfConfigExprClauseSyntax, state: IfConfigRegionState)>
+  {
+    return expressionRegionTree.lazy.map { (clause: $0.clause, state: $0.state) }
+  }
+
+  /// Determine which branch of an `#if` expression was active within this
+  /// set of configured regions.
+  ///
+  /// This is `nil` if the expression itself is within an inactive (or unparsed) region.
+  @_spi(ExperimentalLanguageFeatures)
+  public func activeClause(for node: IfConfigExprSyntax) -> IfConfigExprClauseSyntax? {
+    return activeExpressionClauses[node]
   }
 }
 
@@ -112,13 +185,18 @@ extension ConfiguredRegions: RandomAccessCollection {
 extension ConfiguredRegions: CustomDebugStringConvertible {
   /// Provides source ranges for each of the configured regions.
   public var debugDescription: String {
-    guard let firstRegion = first else {
+    // Include the branches of `#if` expressions, in source order.
+    let allRegions =
+      (regions.map { (clause: Syntax($0.ifClause), state: $0.state) }
+      + expressionRegionTree.map { (clause: Syntax($0.clause), state: $0.state) })
+      .sorted { $0.clause.position < $1.clause.position }
+    guard let firstRegion = allRegions.first else {
       return "[]"
     }
 
-    let root = firstRegion.ifClause.root
+    let root = firstRegion.clause.root
     let converter = SourceLocationConverter(fileName: "", tree: root)
-    let regionDescriptions = regions.map { (ifClause, state) in
+    let regionDescriptions = allRegions.map { (ifClause, state) in
       let startPosition = converter.location(for: ifClause.position)
       let endPosition = converter.location(for: ifClause.endPosition)
       return "[\(startPosition.line):\(startPosition.column) - \(endPosition.line):\(endPosition.column)] = \(state)"
@@ -131,7 +209,13 @@ extension ConfiguredRegions: CustomDebugStringConvertible {
 extension ConfiguredRegions {
   /// A `ConfiguredRegions` with no `#if` regions; every node is `.active`.
   public static var empty: ConfiguredRegions {
-    ConfiguredRegions(regions: [], activeClauses: [:], diagnostics: [])
+    ConfiguredRegions(
+      regions: [],
+      activeClauses: [:],
+      expressionRegionTree: [],
+      activeExpressionClauses: [:],
+      diagnostics: []
+    )
   }
 }
 
@@ -140,6 +224,13 @@ extension IfConfigClauseSyntax {
   /// condition.
   fileprivate var regionStart: AbsolutePosition {
     condition?.endPosition ?? elements?._syntaxNode.position ?? poundKeyword.endPosition
+  }
+}
+
+extension IfConfigExprClauseSyntax {
+  /// The range between the braces, which is subject to the condition.
+  fileprivate var bodyRange: Range<AbsolutePosition> {
+    return leftBrace.endPosition..<rightBrace.position
   }
 }
 
@@ -175,6 +266,8 @@ extension SyntaxProtocol {
     return ConfiguredRegions(
       regions: visitor.regions,
       activeClauses: visitor.activeClauses,
+      expressionRegionTree: visitor.expressionRegions,
+      activeExpressionClauses: visitor.activeExpressionClauses,
       diagnostics: visitor.diagnostics
     )
   }
@@ -201,6 +294,15 @@ private class ConfiguredRegionVisitor<Configuration: BuildConfiguration>: Syntax
   // clause, either because every clause failed or because the entire #if
   // itself is inactive.
   var activeClauses: [IfConfigDeclSyntax: IfConfigClauseSyntax] = [:]
+
+  /// The branches of `#if` expressions we've found so far.
+  var expressionRegions: [ConfiguredRegions.ExpressionRegion] = []
+
+  /// The index in `expressionRegions` of the innermost branch we are in.
+  var enclosingExpressionRegion: Int? = nil
+
+  /// Like `activeClauses`, but for `#if` expressions.
+  var activeExpressionClauses: [IfConfigExprSyntax: IfConfigExprClauseSyntax] = [:]
 
   init(configuration: Configuration) {
     self.configuration = configuration
@@ -330,6 +432,42 @@ private class ConfiguredRegionVisitor<Configuration: BuildConfiguration>: Syntax
       // If this is a parsed region, recurse into it.
       if currentState != .unparsed, let elements = clause.elements {
         walkClauseBody(elements, state: currentState)
+      }
+    }
+
+    return .skipChildren
+  }
+
+  override func visit(_ node: IfConfigExprSyntax) -> SyntaxVisitorContinueKind {
+    let priorInAnyIfConfig = inAnyIfConfig
+    let priorEnclosingRegion = enclosingExpressionRegion
+    inAnyIfConfig = true
+    defer {
+      inAnyIfConfig = priorInAnyIfConfig
+      enclosingExpressionRegion = priorEnclosingRegion
+    }
+
+    var evaluator = ClauseEvaluator()
+    let outerState: IfConfigRegionState = inActiveRegion ? .active : .inactive
+    for clause in node.clauses {
+      let currentState = evaluateClause(condition: clause.condition, evaluator: &evaluator)
+
+      if currentState == .active {
+        activeExpressionClauses[node] = clause
+      }
+
+      // If there is a state change, record it.
+      enclosingExpressionRegion = priorEnclosingRegion
+      if isStateChange(currentState, from: outerState, inAnyIfConfig: priorInAnyIfConfig) {
+        expressionRegions.append(
+          .init(clause: clause, state: currentState, parentIndex: priorEnclosingRegion)
+        )
+        enclosingExpressionRegion = expressionRegions.count - 1
+      }
+
+      // If this is a parsed region, recurse into it.
+      if currentState != .unparsed {
+        walkClauseBody(clause.expression, state: currentState)
       }
     }
 

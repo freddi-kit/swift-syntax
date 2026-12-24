@@ -11,7 +11,7 @@
 //===----------------------------------------------------------------------===//
 
 import SwiftDiagnostics
-import SwiftSyntax
+@_spi(ExperimentalLanguageFeatures) import SwiftSyntax
 
 extension SyntaxProtocol {
   /// Produce a copy of this syntax node that removes all syntax regions that
@@ -101,7 +101,7 @@ extension ConfiguredRegions {
     retainFeatureCheckIfConfigs: Bool
   ) -> Syntax {
     // If there are no inactive regions, there's nothing to do.
-    if regions.isEmpty {
+    if regions.isEmpty && expressionRegionTree.isEmpty {
       return Syntax(node)
     }
 
@@ -388,6 +388,35 @@ class ActiveSyntaxRewriter: SyntaxRewriter {
 
   override func visit(_ node: PostfixIfConfigExprSyntax) -> ExprSyntax {
     return dropInactive(outerBase: nil, postfixIfConfig: node)
+  }
+
+  /// Replace an `#if` expression by its active branch.
+  ///
+  /// This ignores `retainFeatureCheckIfConfigs`: that is for compilers that don't support the feature being checked,
+  /// but those can't parse `#if` expressions either.
+  override func visit(_ node: IfConfigExprSyntax) -> ExprSyntax {
+    guard let activeClause = activeClauses.activeClause(for: node, diagnostics: &diagnostics) else {
+      return ExprSyntax(
+        MissingExprSyntax(
+          placeholder: .init(.identifier("<#expression#>"), presence: .missing)
+        )
+      )
+    }
+
+    var expression = visit(activeClause.expression).trimmed
+    switch expression.kind {
+    case .ifExpr, .switchExpr, .doExpr:
+      // These are not allowed in parentheses. They can't be operands, so they don't need any.
+      break
+    case .tupleExpr:
+      break
+    default:
+      // A branch is a single operand of the expression around the `#if`.
+      expression = ExprSyntax(
+        TupleExprSyntax(elements: [LabeledExprSyntax(expression: expression)])
+      )
+    }
+    return expression.with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
   }
 }
 

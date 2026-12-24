@@ -1606,6 +1606,33 @@ func validateLayout(layout: RawLayoutChildren, as kind: SyntaxKind) {
     assertNoError(kind, 3, verify(layout[3], as: TokenSyntax.self, tokenChoices: [.tokenKind(.poundEndif)]))
     assertNoError(kind, 4, verify(layout[4], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
   }
+  func validateIfConfigExprClauseListSyntax(kind: SyntaxKind, layout: RawLayoutChildren) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: IfConfigExprClauseListSyntax.Element.self, isKindOf: IfConfigExprClauseListSyntax.Element.isKindOf))
+    }
+  }
+  func validateIfConfigExprClauseSyntax(kind: SyntaxKind, layout: RawLayoutChildren) {
+    assert(layout.count == 13)
+    assertNoError(kind, 0, verify(layout[0], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
+    assertNoError(kind, 1, verify(layout[1], as: TokenSyntax?.self, tokenChoices: [.keyword("else")]))
+    assertNoError(kind, 2, verify(layout[2], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
+    assertNoError(kind, 3, verify(layout[3], as: TokenSyntax?.self, tokenChoices: [.tokenKind(.poundIf)]))
+    assertNoError(kind, 4, verify(layout[4], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
+    assertNoError(kind, 5, verify(layout[5], as: ExprSyntax?.self, isKindOf: ExprSyntax.isKindOf))
+    assertNoError(kind, 6, verify(layout[6], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
+    assertNoError(kind, 7, verify(layout[7], as: TokenSyntax.self, tokenChoices: [.tokenKind(.leftBrace)]))
+    assertNoError(kind, 8, verify(layout[8], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
+    assertNoError(kind, 9, verify(layout[9], as: ExprSyntax.self, isKindOf: ExprSyntax.isKindOf))
+    assertNoError(kind, 10, verify(layout[10], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
+    assertNoError(kind, 11, verify(layout[11], as: TokenSyntax.self, tokenChoices: [.tokenKind(.rightBrace)]))
+    assertNoError(kind, 12, verify(layout[12], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
+  }
+  func validateIfConfigExprSyntax(kind: SyntaxKind, layout: RawLayoutChildren) {
+    assert(layout.count == 3)
+    assertNoError(kind, 0, verify(layout[0], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
+    assertNoError(kind, 1, verify(layout[1], as: IfConfigExprClauseListSyntax.self, isKindOf: IfConfigExprClauseListSyntax.isKindOf))
+    assertNoError(kind, 2, verify(layout[2], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
+  }
   func validateIfExprSyntax(kind: SyntaxKind, layout: RawLayoutChildren) {
     assert(layout.count == 11)
     assertNoError(kind, 0, verify(layout[0], as: UnexpectedNodesSyntax?.self, isKindOf: UnexpectedNodesSyntax.isKindOf))
@@ -3424,6 +3451,12 @@ func validateLayout(layout: RawLayoutChildren, as kind: SyntaxKind) {
     validateIfConfigClauseSyntax(kind: kind, layout: layout)
   case .ifConfigDecl:
     validateIfConfigDeclSyntax(kind: kind, layout: layout)
+  case .ifConfigExprClauseList:
+    validateIfConfigExprClauseListSyntax(kind: kind, layout: layout)
+  case .ifConfigExprClause:
+    validateIfConfigExprClauseSyntax(kind: kind, layout: layout)
+  case .ifConfigExpr:
+    validateIfConfigExprSyntax(kind: kind, layout: layout)
   case .ifExpr:
     validateIfExprSyntax(kind: kind, layout: layout)
   case .implementsAttributeArguments:

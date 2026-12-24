@@ -375,6 +375,20 @@ extension IfConfigClauseListSyntax {
   }
 }
 
+// MARK: - IfConfigExprClauseListBuilder
+
+@_spi(ExperimentalLanguageFeatures)
+@resultBuilder
+public struct IfConfigExprClauseListBuilder: ListBuilder {
+  public typealias FinalResult = IfConfigExprClauseListSyntax
+}
+
+extension IfConfigExprClauseListSyntax {
+  public init(@IfConfigExprClauseListBuilder itemsBuilder: () throws -> IfConfigExprClauseListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
 // MARK: - ImportPathComponentListBuilder
 
 @resultBuilder

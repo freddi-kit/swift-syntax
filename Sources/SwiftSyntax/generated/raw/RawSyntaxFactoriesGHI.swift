@@ -366,6 +366,72 @@ extension RawSyntax {
     }
   }
 
+  @_spi(ExperimentalLanguageFeatures)
+  @_spi(RawSyntax)
+  public static func makeIfConfigExprClause(
+    _ unexpectedBeforeElseKeyword: RawSyntax?,
+    elseKeyword: RawSyntax?,
+    _ unexpectedBetweenElseKeywordAndPoundIf: RawSyntax?,
+    poundIf: RawSyntax?,
+    _ unexpectedBetweenPoundIfAndCondition: RawSyntax?,
+    condition: RawSyntax?,
+    _ unexpectedBetweenConditionAndLeftBrace: RawSyntax?,
+    leftBrace: RawSyntax,
+    _ unexpectedBetweenLeftBraceAndExpression: RawSyntax?,
+    expression: RawSyntax,
+    _ unexpectedBetweenExpressionAndRightBrace: RawSyntax?,
+    rightBrace: RawSyntax,
+    _ unexpectedAfterRightBrace: RawSyntax?,
+    arena: __shared RawSyntaxArena
+  ) -> RawSyntax {
+    let hasUnexpected = unexpectedBeforeElseKeyword != nil || unexpectedBetweenElseKeywordAndPoundIf != nil || unexpectedBetweenPoundIfAndCondition != nil || unexpectedBetweenConditionAndLeftBrace != nil || unexpectedBetweenLeftBraceAndExpression != nil || unexpectedBetweenExpressionAndRightBrace != nil || unexpectedAfterRightBrace != nil
+    return RawSyntax.makeLayout(
+      kind: .ifConfigExprClause,
+      childCount: 6,
+      storage: hasUnexpected ? .layoutWithUnexpected : .layout,
+      arena: arena
+    ) { layout in
+      layout.initializeElement(at: 0, to: elseKeyword)
+      layout.initializeElement(at: 1, to: poundIf)
+      layout.initializeElement(at: 2, to: condition)
+      layout.initializeElement(at: 3, to: leftBrace)
+      layout.initializeElement(at: 4, to: expression)
+      layout.initializeElement(at: 5, to: rightBrace)
+      if hasUnexpected {
+        layout.initializeElement(at: 6, to: unexpectedBeforeElseKeyword)
+        layout.initializeElement(at: 7, to: unexpectedBetweenElseKeywordAndPoundIf)
+        layout.initializeElement(at: 8, to: unexpectedBetweenPoundIfAndCondition)
+        layout.initializeElement(at: 9, to: unexpectedBetweenConditionAndLeftBrace)
+        layout.initializeElement(at: 10, to: unexpectedBetweenLeftBraceAndExpression)
+        layout.initializeElement(at: 11, to: unexpectedBetweenExpressionAndRightBrace)
+        layout.initializeElement(at: 12, to: unexpectedAfterRightBrace)
+      }
+    }
+  }
+
+  @_spi(ExperimentalLanguageFeatures)
+  @_spi(RawSyntax)
+  public static func makeIfConfigExpr(
+    _ unexpectedBeforeClauses: RawSyntax?,
+    clauses: RawSyntax,
+    _ unexpectedAfterClauses: RawSyntax?,
+    arena: __shared RawSyntaxArena
+  ) -> RawSyntax {
+    let hasUnexpected = unexpectedBeforeClauses != nil || unexpectedAfterClauses != nil
+    return RawSyntax.makeLayout(
+      kind: .ifConfigExpr,
+      childCount: 1,
+      storage: hasUnexpected ? .layoutWithUnexpected : .layout,
+      arena: arena
+    ) { layout in
+      layout.initializeElement(at: 0, to: clauses)
+      if hasUnexpected {
+        layout.initializeElement(at: 1, to: unexpectedBeforeClauses)
+        layout.initializeElement(at: 2, to: unexpectedAfterClauses)
+      }
+    }
+  }
+
   @_spi(RawSyntax)
   public static func makeIfExpr(
     _ unexpectedBeforeIfKeyword: RawSyntax?,
